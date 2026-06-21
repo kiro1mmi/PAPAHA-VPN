@@ -1,0 +1,440 @@
+================================================================================
+  PAPAHA VPN — АВТОМАТИЗАЦИЯ ЧЕРЕЗ ИИ-АГЕНТОВ
+  Проект: Flutter-приложение + Flask API + Telegram-бот + Marzban + VPS
+  GitHub: github.com/kiro1mmi/PAPAHA-VPN
+  Дата: 21.06.2026
+================================================================================
+
+Этот документ — практическое руководство для владельца проекта без глубоких
+технических знаний. Цель: максимально автоматизировать разработку, проверки,
+деплой и мониторинг — чтобы система работала сама, а вы только утром смотрели
+отчёт и давали одобрение на критичные действия.
+
+
+================================================================================
+1. ЧТО У ВАС ЕСТЬ СЕЙЧАС (СТЕК ПРОЕКТА)
+================================================================================
+
+  КОМПОНЕНТ              | ГДЕ ЖИВЁТ           | ЗА ЧТО ОТВЕЧАЕТ
+  -----------------------|---------------------|----------------------------------
+  Flutter-приложение     | PAPAHA-VPN-APP/     | VPN-клиент, ULTRA, UI, APK
+  Flask API + WebApp     | papaha-vpn/webapp/  | REST API, оплата, ключи
+  Telegram-бот (aiogram) | papaha-vpn/bot/     | Пользователи, админ-команды
+  Marzban                | VPS 147.45.43.252   | VPN-подписки, конфиги
+  TURN/WG (ULTRA)        | VPS 213.108.20.151  | Обход блокировок через VK TURN
+  SQLite БД              | VPS 147.45.43.252   | Пользователи, платежи, ключи
+  GitHub                 | kiro1mmi/PAPAHA-VPN | Код, релизы APK
+
+
+================================================================================
+2. КАКИЕ ИИ-АГЕНТЫ МОЖНО ПОДКЛЮЧИТЬ
+================================================================================
+
+----------------------------------------------------------------------
+2.1 CURSOR AGENTS (локально и в облаке) — главный инструмент разработки
+----------------------------------------------------------------------
+
+  ЧТО ЭТО: ИИ-помощник прямо в редакторе Cursor. Пишет код, чинит баги,
+  собирает APK, деплоит, отвечает на вопросы по проекту.
+
+  ТИПЫ:
+  • Локальный Agent — работает на вашем ПК, видит весь проект
+  • Cloud Agent — работает в облаке Cursor, может делать задачи пока ПК выключен
+  • Subagents — параллельные помощники (один чинит UI, другой — бэкенд)
+
+  ДЛЯ ЧЕГО В PAPAHA VPN:
+  • Исправление UI (таймер, пинг, ULTRA)
+  • Доработка бота (новые команды, админ-панель)
+  • Сборка и выкладка APK на GitHub Releases
+  • Обновление версии на сервере для push-уведомления об обновлении
+  • Рефакторинг, документация, ответы «почему не работает»
+
+  КАК ЗАПУСКАТЬ БЕЗ ВАС:
+  → Cursor Automations (см. раздел 5) — агент запускается по расписанию
+    или при push в GitHub и сам выполняет инструкции.
+
+
+----------------------------------------------------------------------
+2.2 CURSOR AUTOMATIONS — полностью автоматические задачи
+----------------------------------------------------------------------
+
+  ЧТО ЭТО: Настроенный сценарий «если произошло X — сделай Y».
+  Создаётся в Cursor → Automations.
+
+  ПРИМЕРЫ ТРИГГЕРОВ:
+  • Каждую ночь в 03:00 — проверить здоровье серверов
+  • При push в main — собрать APK и создать draft-release
+  • При новом issue на GitHub — классифицировать и предложить fix
+  • По команде в Slack/Telegram — запустить деплой
+
+  ПРИМЕРЫ ДЕЙСТВИЙ ДЛЯ PAPAHA:
+  • «Проверь Flask /health, Marzban API, TURN ping — отчёт в Telegram»
+  • «Собери flutter build apk, загрузи в Releases, обнови version.json»
+  • «Прочитай логи бота за 24ч, найди ошибки, создай PR с fix»
+
+
+----------------------------------------------------------------------
+2.3 GITHUB ACTIONS — CI/CD на каждый commit
+----------------------------------------------------------------------
+
+  ЧТО ЭТО: Бесплатные роботы на GitHub, которые запускаются при push/PR.
+
+  У ВАС УЖЕ ЕСТЬ: .github/workflows/ios-build.yml (только iOS)
+
+  ЧТО ДОБАВИТЬ:
+
+  АГЕНТ «android-build»:
+    Триггер: push в main или tag v*
+    Действия: flutter build apk → upload artifact → GitHub Release
+
+  АГЕНТ «lint-and-test»:
+    Триггер: каждый PR
+    Действия: flutter analyze, dart format check, python flake8/ruff
+
+  АГЕНТ «deploy-backend»:
+    Триггер: push в papaha-vpn/ (ручной approve)
+    Действия: SSH на VPS → git pull → restart systemd services
+
+  АГЕНТ «version-bump-bot»:
+    Триггер: по расписанию (cron: 0 9 * * 1 — каждый понедельник)
+    Действия: проверить pubspec.yaml, предложить bump patch version
+
+
+----------------------------------------------------------------------
+2.4 BUGBOT / CODE REVIEW AGENTS — автопроверка кода
+----------------------------------------------------------------------
+
+  ЧТО ЭТО: ИИ-ревьюер, который смотрит diff перед merge.
+
+  ИНСТРУМЕНТЫ:
+  • Cursor Bugbot — встроен в Cursor, запускается на PR
+  • Cursor Security Review — ищет уязвимости (SQL injection, секреты в коде)
+  • GitHub Copilot Code Review (опционально)
+
+  ДЛЯ PAPAHA VPN ПРОВЕРЯТЬ:
+  • Нет ли паролей/токенов в коммите
+  • Корректность API-эндпоинтов Flask
+  • Безопасность Telegram bot handlers (admin-only команды)
+  • Правильность Marzban API calls
+  • ULTRA/vk-turn-proxy логика
+
+
+----------------------------------------------------------------------
+2.5 МОНИТОРИНГ-АГЕНТЫ — следят за серверами 24/7
+----------------------------------------------------------------------
+
+  VPS 147.45.43.252 (Flask + Bot + Marzban):
+  • UptimeRobot / Healthchecks.io — ping каждые 5 мин
+  • Проверка: GET https://ваш-домен/health → 200 OK
+  • Проверка: Telegram bot отвечает на /start
+  • Проверка: Marzban panel доступна
+
+  VPS 213.108.20.151 (TURN/WG):
+  • Ping порта 3478 (TURN)
+  • WireGuard handshake alive
+  • Свободное место на диске
+
+  ПРИ ПАДЕНИИ → Telegram-уведомление вам + авто-restart (см. 2.6)
+
+
+----------------------------------------------------------------------
+2.6 SELF-HEALING TELEGRAM BOT — бот лечит сам себя
+----------------------------------------------------------------------
+
+  ЧТО ЭТО: Админ-команды + cron-скрипты на VPS, которые перезапускают
+  упавшие сервисы без вашего участия.
+
+  УЖЕ ЕСТЬ В ПРОЕКТЕ:
+  • start_all.sh / stop_all.sh
+  • bot/handlers/admin.py — админ-команды
+
+  ЧТО ДОБАВИТЬ:
+
+  CRON НА VPS (каждые 5 мин):
+    # /etc/cron.d/papaha-watchdog
+    */5 * * * * root /opt/papaha-vpn/scripts/watchdog.sh
+
+  watchdog.sh делает:
+    1. curl localhost:5000/health — если fail → systemctl restart papaha-flask
+    2. pgrep -f "bot/main.py" — если нет → systemctl restart papaha-bot
+    3. Проверка Marzban docker — если down → docker compose up -d
+    4. При 3 падениях подряд → сообщение админу в Telegram
+
+  АДМИН-КОМАНДЫ БОТА (расширить):
+    /status   — статус всех сервисов
+    /restart  — перезапуск Flask/Bot/Marzban
+    /logs     — последние 50 строк ошибок
+    /backup   — бэкап SQLite → отправить файл
+
+
+----------------------------------------------------------------------
+2.7 MCP-ИНТЕГРАЦИИ — «руки» агента во внешних системах
+----------------------------------------------------------------------
+
+  MCP (Model Context Protocol) — плагины, через которые Cursor-агент
+  может управлять браузером, GitHub, SSH и др.
+
+  ПОЛЕЗНЫЕ ДЛЯ PAPAHA VPN:
+
+  • cursor-ide-browser — открыть приложение в Chrome, сделать скриншот,
+    проверить что таймер/пинг/ULTRA видны (UI-тесты без вашего участия)
+
+  • GitHub CLI (gh) — создавать PR, релизы, issues, смотреть CI
+
+  • SSH MCP (настроить на VPS) — деплой, restart, чтение логов
+
+  • Sentry MCP — автоматический сбор крашей из Flutter-приложения
+
+  • Telegram MCP (если доступен) — отправка отчётов вам утром
+
+
+================================================================================
+3. КАРТА: КАКОЙ АГЕНТ → КАКОЙ КОМПОНЕНТ
+================================================================================
+
+  КОМПОНЕНТ          | АГЕНТ                          | ЧТО ДЕЛАЕТ
+  --------------------|--------------------------------|---------------------------
+  Flutter App (UI)  | Cursor Agent + Browser MCP     | Код, UI-тесты, APK
+  Flutter App (релиз)| GitHub Actions android-build    | Сборка + Release
+  Flask API           | Cursor Agent + deploy-backend   | Код + деплой
+  Telegram Bot        | Cursor Agent + watchdog cron    | Код + self-heal
+  Marzban             | Monitoring agent + watchdog     | Uptime + restart
+  TURN/WG (ULTRA)     | Monitoring agent + cron         | Ping + rotate VK links
+  SQLite БД           | Cron backup agent               | Ежедневный бэкап
+  GitHub / Releases   | GitHub Actions + gh CLI         | CI/CD, версии
+  Безопасность        | Bugbot + Security Review        | PR review
+  Общий контроль      | Cursor Automations + Telegram   | Утренний отчёт
+
+
+================================================================================
+4. АРХИТЕКТУРА «ПОЛНЫЙ АВТОМАТ БЕЗ УЧАСТИЯ ПОЛЬЗОВАТЕЛЯ»
+================================================================================
+
+  Текстовая схема потока:
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                    ВЫ (утром, 5 минут)                          │
+  │         Читаете Telegram-отчёт → «ОК» или «исправь X»          │
+  └──────────────────────────┬──────────────────────────────────────┘
+                             │
+  ┌──────────────────────────▼──────────────────────────────────────┐
+  │              CURSOR AUTOMATIONS (оркестратор)                    │
+  │   Триггеры: cron 03:00, push GitHub, падение сервера            │
+  └──────┬──────────────┬──────────────┬──────────────┬─────────────┘
+         │              │              │              │
+         ▼              ▼              ▼              ▼
+  ┌──────────┐  ┌──────────────┐  ┌──────────┐  ┌──────────────┐
+  │ Cursor   │  │ GitHub       │  │ Watchdog │  │ Monitoring   │
+  │ Agent    │  │ Actions      │  │ cron VPS │  │ UptimeRobot  │
+  │ (код)    │  │ (CI/CD)      │  │ (heal)   │  │ (ping)       │
+  └────┬─────┘  └──────┬───────┘  └────┬─────┘  └──────┬───────┘
+       │               │               │               │
+       ▼               ▼               ▼               ▼
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                        VPS + GitHub                              │
+  │  Flask │ Bot │ Marzban │ TURN │ SQLite │ APK Releases          │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ТИПИЧНЫЙ ДЕНЬ БЕЗ ВАС:
+
+  03:00  Watchdog проверяет сервисы, перезапускает упавшие
+  03:15  Cron бэкапит SQLite → /backups/papaha_YYYYMMDD.db
+  03:30  Cursor Automation: health-check всех компонентов
+  04:00  Если есть открытые GitHub Issues — Cursor Agent анализирует
+  06:00  UptimeRobot шлёт недельный отчёт
+  09:00  Telegram-бот шлёт вам утренний digest:
+         «✅ Flask OK | ✅ Bot OK | ✅ Marzban OK | ⚠ TURN latency 180ms
+          📦 APK v2.11.1 — 847 скачиваний | 💰 Баланс VPS: 45 дней»
+
+
+================================================================================
+5. КОНКРЕТНЫЙ ПАЙПЛАЙН: ОТ КОДА ДО ПОЛЬЗОВАТЕЛЯ (АВТОМАТ)
+================================================================================
+
+  ШАГ 1 — РАЗРАБОТКА
+    Cursor Agent получает задачу (issue / automation / ваше сообщение)
+    → Пишет код → flutter analyze → browser screenshot test
+    → Создаёт PR на GitHub
+
+  ШАГ 2 — ПРОВЕРКА
+    GitHub Actions: lint + analyze
+    Bugbot: code review на PR
+    Security Review: проверка секретов
+    Browser MCP: скриншот home screen (таймер, пинг, ULTRA)
+
+  ШАГ 3 — СБОРКА (после merge в main)
+    GitHub Actions android-build:
+    → flutter build apk --release
+    → Bump version в pubspec.yaml
+    → Upload APK → GitHub Release vX.Y.Z
+    → Обновить version endpoint на Flask (пользователи видят «Обновление»)
+
+  ШАГ 4 — ДЕПЛОЙ БЭКЕНДА (если менялся papaha-vpn/)
+    GitHub Actions deploy-backend (с manual approve):
+    → SSH VPS 147.45.43.252
+    → git pull + pip install + systemctl restart
+
+  ШАГ 5 — МОНИТОРИНГ
+    Watchdog cron каждые 5 мин
+    UptimeRobot каждые 5 мин
+    Sentry — краши из приложения в реальном времени
+
+  ШАГ 6 — ОТЧЁТ ВАМ
+    Telegram digest утром
+    При критической ошибке — мгновенное уведомление
+
+
+================================================================================
+6. ЗАПЛАНИРОВАННЫЕ ЗАДАЧИ (CRON / AUTOMATIONS)
+================================================================================
+
+  ЗАДАЧА                        | РАСПИСАНИЕ      | ИНСТРУМЕНТ
+  ------------------------------|-----------------|------------------
+  Health-check всех сервисов    | каждые 5 мин    | watchdog.sh + cron
+  Бэкап SQLite                  | ежедневно 03:00 | cron + Telegram
+  Ротация VK links pool (ULTRA) | ежедневно 04:00 | Python script + cron
+  Проверка баланса VPS          | еженедельно     | Cursor Automation
+  Сборка APK при tag            | при tag v*      | GitHub Actions
+  Lint/analyze при PR           | при каждом PR   | GitHub Actions
+  UI screenshot test            | при PR в app/   | Browser MCP
+  Очистка старых device records | еженедельно     | device_cleanup.py
+  Ежедневное списание (billing) | ежедневно 00:05 | papaha_daily_charge.py
+  Утренний digest               | ежедневно 09:00 | Telegram bot cron
+  Обновление APK version API    | после Release   | GitHub Actions
+
+
+================================================================================
+7. ПРИОРИТЕТНЫЙ ROADMAP — ЧТО ВНЕДРЯТЬ ПЕРВЫМ
+================================================================================
+
+  ФАЗА 1 — БЫСТРЫЕ ПОБЕДЫ (1-2 дня, бесплатно)
+  ─────────────────────────────────────────────
+  [1] watchdog.sh на VPS — авто-restart Flask/Bot/Marzban
+  [2] UptimeRobot — мониторинг HTTP endpoints (бесплатно до 50 мониторов)
+  [3] GitHub Actions: flutter analyze на каждый PR
+  [4] Админ-команда /status в Telegram-боте
+
+  ФАЗА 2 — CI/CD (3-5 дней)
+  ─────────────────────────
+  [5] GitHub Actions: android-build → Release APK автоматически
+  [6] Авто-обновление version endpoint после Release
+  [7] Bugbot на PR (включить в Cursor/GitHub)
+  [8] Ежедневный бэкап SQLite + отправка в Telegram
+
+  ФАЗА 3 — ПОЛНАЯ АВТОМАТИЗАЦИЯ (1-2 недели)
+  ────────────────────────────────────────────
+  [9]  Cursor Automation: nightly health-check + отчёт
+  [10] Browser MCP: автотест UI при каждом PR
+  [11] deploy-backend GitHub Action с SSH
+  [12] Sentry в Flutter-приложении (краши → Telegram)
+  [13] Ротация VK links pool автоматически
+  [14] Cloud Agent: «ночной дежурный» — анализ логов и auto-fix PR
+
+  ФАЗА 4 — «БЕЗ МЕНЯ ВООБЩЕ» (ongoing)
+  ────────────────────────────────────
+  [15] Утренний digest в Telegram (всё зелёное / что сломалось)
+  [16] Auto-fix: agent создаёт PR при обнаружении ошибки в логах
+  [17] Авто-bump версии + Release по расписанию
+  [18] Полный pipeline: issue → fix → test → release → deploy → monitor
+
+
+================================================================================
+8. ИНСТРУМЕНТЫ — КРАТКИЙ СПРАВОЧНИК
+================================================================================
+
+  ИНСТРУМЕНТ              | СТОИМОСТЬ        | ДЛЯ ЧЕГО
+  ------------------------|------------------|----------------------------------
+  Cursor Agent            | подписка Cursor  | Код, fix, сборка, деплой
+  Cursor Automations      | подписка Cursor  | Задачи по расписанию/триггеру
+  Cursor Cloud Agent      | подписка Cursor  | Работа пока ПК выключен
+  GitHub Actions          | бесплатно*       | CI/CD, сборка APK, деплой
+  Bugbot                  | Cursor           | Авто-review PR
+  Security Review         | Cursor           | Поиск уязвимостей
+  UptimeRobot             | бесплатно        | Мониторинг uptime
+  Healthchecks.io         | бесплатно        | Cron-мониторинг скриптов
+  Sentry                  | бесплатно**      | Краши Flutter-приложения
+  Browser MCP             | в Cursor         | UI-тесты в Chrome
+  gh CLI                  | бесплатно        | GitHub из командной строки
+  cron (VPS)              | бесплатно        | Watchdog, бэкапы, ротация
+  Telegram bot            | уже есть         | Уведомления, admin, digest
+
+  * 2000 мин/мес бесплатно на GitHub Free
+  ** 5000 events/мес бесплатно
+
+
+================================================================================
+9. КАК НАЧАТЬ ПРЯМО СЕЙЧАС (3 КОМАНДЫ ДЛЯ CURSOR AGENT)
+================================================================================
+
+  Скопируйте любую из этих задач агенту в Cursor — он сделает сам:
+
+  1. «Создай watchdog.sh для VPS: проверка Flask, Bot, Marzban каждые 5 мин
+      с auto-restart и Telegram-уведомлением при 3 падениях подряд»
+
+  2. «Добавь GitHub Actions workflow android-build.yml: при tag v* собирай
+      release APK, создавай GitHub Release, обновляй version на Flask API»
+
+  3. «Настрой Cursor Automation: каждый день в 09:00 проверь health всех
+      сервисов PAPAHA VPN и пришли мне отчёт в Telegram»
+
+
+================================================================================
+10. ВАЖНЫЕ ОГРАНИЧЕНИЯ (РЕАЛИСТИЧНО)
+================================================================================
+
+  • Полностью «без вас» возможно на 80-90%. Критичные решения (оплата VPS,
+    удаление данных, major version bump) лучше оставить с вашим approve.
+
+  • Cursor Cloud Agent и Automations требуют активной подписки Cursor.
+
+  • GitHub Actions для Android-сборки нужен runner (можно self-hosted на VPS
+    или GitHub-hosted с setup-java + flutter).
+
+  • SSH-ключи для деплоя хранить в GitHub Secrets, НЕ в коде.
+
+  • ULTRA/vk-turn-proxy требует периодической ручной ротации VK-ссылок,
+    пока не автоматизируете pool (Фаза 3, пункт 13).
+
+  • Telegram-бот не может перезапустить сам себя — для этого нужен
+    systemd + watchdog cron на VPS.
+
+
+================================================================================
+11. ЧТО УЖЕ НАСТРОЕНО (21.06.2026 — ночная настройка агентом)
+================================================================================
+
+  СТАТУС: файлы созданы локально. Часть требует push в GitHub / ручного шага.
+
+  [x] GitHub Actions — .github/workflows/
+      • android-build.yml   — APK при push main / tag v*, artifact + Release
+      • backend-check.yml   — ruff + compileall для papaha-vpn/
+      • health-check.yml    — cron */15 мин → papaha.site:8443/api/app/version
+
+  [x] VPS watchdog — papaha-vpn/scripts/ — ЗАДЕПЛОЕНО на 147.45.43.252
+      • watchdog.sh              — Flask OK, Bot 1 instance, Marzban OK (проверено)
+      • install-watchdog-cron.sh  — cron /etc/cron.d/papaha-watchdog каждые 5 мин
+      • scripts/deploy_watchdog.py — деплой через paramiko (env / .env.local)
+
+  [x] Cursor project automation
+      • .cursor/rules/papaha-automation.mdc — правила для агентов
+      • .cursor/hooks.json + lint-after-edit.sh — опциональный lint после edit
+
+  [ ] Cursor Automations (облако) — черновик в .cursor/automation-drafts/
+      Требует: подписка Cursor + ручное сохранение в Automations UI
+
+  [ ] GitHub Secrets — не нужны для базовых workflow (GITHUB_TOKEN встроен)
+      Для deploy-backend по SSH позже: VPS_SSH_KEY, VPS_HOST
+
+  ЧТО СДЕЛАТЬ УТРОМ (5 минут):
+  ─────────────────────────────
+  1. Push .github/workflows/ в GitHub kiro1mmi/PAPAHA-VPN (git init если нужно)
+  2. GitHub → Actions → проверить что workflows активны после push в main
+  3. Опционально: /etc/papaha-watchdog.env на VPS — TELEGRAM_BOT_TOKEN + CHAT_ID
+  4. Cursor → Automations → создать по черновику .cursor/automation-drafts/
+  5. UptimeRobot (бесплатно): дублирующий монитор https://papaha.site:8443/api/app/version
+
+
+================================================================================
+  КОНЕЦ ДОКУМЕНТА
+  Файл: C:\Users\_MGK_\Desktop\PAPAHAVPN1\AI_AGENTS_AUTOMATION.txt
+================================================================================

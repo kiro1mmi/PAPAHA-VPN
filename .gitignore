@@ -1,0 +1,36 @@
+# Secrets and local deploy scripts
+_*.py
+scripts/.env.local
+scripts/_deploy_result.txt
+.env
+.env.local
+**/.env.local
+papaha-vpn/config.py
+papaha-vpn/services/papaha_daily_charge.py
+papaha-vpn/*.db
+papaha-vpn/data/
+
+# Build artifacts
+**/build/
+**/.dart_tool/
+**/.gradle/
+PAPAHA-VPN.apk
+_tmp_wb/
+_git_clone/
+*.apk
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Large temp
+old_app_extracted/
+_apk_extract/
+_apk_beta_extract/
